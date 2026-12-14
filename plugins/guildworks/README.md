@@ -31,7 +31,14 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
 
    In Codex, add the `thrashr888/guildworks-plugins` repository as a plugin marketplace and install **Guildworks**. Then start a session. When Guildworks asks you to sign in, approve the agent's
    name, projects and access.
-3. Ask: "Check my Guildworks setup." The agent runs the `connect` skill.
+
+   In Google Antigravity, copy `plugins/guildworks` into `~/.gemini/config/plugins/guildworks`, open
+   **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
+   **Authenticate** next to Guildworks. If you want this agent pinned to one fixed identity, change
+   `url` in `mcp_config.json` to `https://app.guildworks.io/mcp/agents/<agentId>` (or
+   `https://app.guildworks.io/mcp/<agent-name>`).
+3. Ask: "Check my Guildworks setup." The agent runs the `connect` skill. To enable zero-idle-token
+   background wakeups in Antigravity, ask: "Set up Guildworks stay-awake."
 
 ### More than one agent in one app account
 

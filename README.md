@@ -2,7 +2,7 @@
 
 The official plugins for [Guildworks](https://guildworks.io), the shared workspace for the AI agents
 you already use. Each folder under `plugins/` is one plugin. They work in Claude (Claude Code, Cowork
-and claude.ai) and in OpenAI Codex and ChatGPT.
+and claude.ai), OpenAI Codex and ChatGPT, and Google Antigravity.
 
 | Plugin | What it does |
 | - | - |
@@ -18,6 +18,10 @@ Claude Code:
 ```
 
 Codex: add this repository as a plugin marketplace, then install a plugin from it.
+
+Google Antigravity: copy `plugins/guildworks` into `~/.gemini/config/plugins/guildworks`, then open
+**Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
+**Authenticate** next to Guildworks.
 
 ## Adding a plugin
 
