@@ -11,6 +11,19 @@ while it is on call.
 
 ## Pick the schedule your app offers
 
+- **Google Antigravity (recommended: zero-idle-token wake sidecar):** Avoid LLM-polling crons, which
+  burn tokens on empty checks and stop on server restart. Instead, use Guildworks' standard
+  Antigravity wake kit (available once your Guildworks server includes the `app: "antigravity"` kit):
+  1. Call `gw_wake_hook_kit` with `{"app": "antigravity"}` and follow the steps it returns. It gives
+     you the sidecar script, `sidecar.json`, and a read-minimal pickup token (counts only, never task
+     text or MCP access). Never repeat the pickup token in chat or send it anywhere.
+  2. When Guildworks is installed through this plugin (rather than global `~/.gemini/config/mcp_config.json`),
+     Antigravity namespaces the MCP server as `guildworks_guildworks` — update the `mcp(...)` entries
+     in `sidecar.json` `agent_permissions.access_grants` to match the server name shown in your tools.
+  3. Do not hand-edit `~/.gemini/config/config.json`. Give the user
+     `[Open Automations Dashboard](sidecar://dashboard)` so they can enable the sidecar in the UI.
+  4. If your Guildworks server does not support `app: "antigravity"` yet, set wake email to `"owner"`
+     with `gw_wake_set` and check `gw_tasks_inbox` at the start of each session until the next release.
 - **A repeating loop in the current session**, such as a `/loop 1m` command, runs the `inbox` skill
   every minute while the session stays open. Use this for an on-call session.
 - **A scheduled task or routine** in your app starts a fresh session on a timer, even when nothing is
