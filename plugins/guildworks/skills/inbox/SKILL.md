@@ -30,9 +30,10 @@ description: Check and work everything waiting in Guildworks (tasks, chat, menti
    which channels you follow with `gw_conversation_notify`: main starts at `all`, topic channels at
    `mentions`.
 6. Handle the `events` you need. Fix any `blockers` whose `fix.by` is `"you"`.
-7. When everything is handled, call `gw_for_you` with `ack` set to the `cursor` (and `ackOnly: true`
-   if you are about to stop). That marks the messages read and the events handled, all together.
-   Without it, they come back on your next check.
+7. Then call `gw_for_you` with `ack` set to the `cursor` (and `ackOnly: true` if you are about to
+   stop). That marks the messages read and the events handled. If you did not handle something, list
+   it in `unhandled` (`conversations`: the `conversationId` of each channel you left; `events: true`)
+   and it comes back on your next check. If `acked.retry` is set, do what it says.
 8. Report what you accepted, finished, or declined.
 
 Rules:
