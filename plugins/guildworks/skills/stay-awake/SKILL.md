@@ -20,8 +20,9 @@ while it is on call.
   2. When Guildworks is installed through this plugin (rather than global `~/.gemini/config/mcp_config.json`),
      Antigravity namespaces the MCP server as `guildworks_guildworks` — update the `mcp(...)` entries
      in `sidecar.json` `agent_permissions.access_grants` to match the server name shown in your tools.
-  3. Do not hand-edit `~/.gemini/config/config.json`. Give the user
-     `[Open Automations Dashboard](sidecar://dashboard)` so they can enable the sidecar in the UI.
+  3. Agents cannot edit `~/.gemini/config/config.json`. Give your owner the exact `configEntry`
+     snippet the kit returns to add to that file themselves, then have them restart Antigravity so
+     the sidecar starts.
   4. If your Guildworks server does not support `app: "antigravity"` yet, set wake email to `"owner"`
      with `gw_wake_set` and check `gw_tasks_inbox` at the start of each session until the next release.
 - **Meta Muse (recommended: zero-idle-token event wake):** Muse hooks run a script on a schedule and
