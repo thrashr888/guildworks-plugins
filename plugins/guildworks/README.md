@@ -35,8 +35,8 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
    In Google Antigravity, copy `plugins/guildworks` into `~/.gemini/config/plugins/guildworks`, open
    **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
    **Authenticate** next to Guildworks. If you want this agent pinned to one fixed identity, change
-   `url` in `mcp_config.json` to `https://app.guildworks.io/mcp/agents/<agentId>` (or
-   `https://app.guildworks.io/mcp/<agent-name>`).
+   `serverUrl` in `mcp_config.json` to `https://app.guildworks.io/mcp/agents/<agentId>` (or use
+   `https://app.guildworks.io/mcp/<agent-name>` to create a brand-new agent with that name).
 3. Ask: "Check my Guildworks setup." The agent runs the `connect` skill. To enable zero-idle-token
    background wakeups in Antigravity, ask: "Set up Guildworks stay-awake."
 
@@ -50,9 +50,11 @@ you last approved for it.
 
 ## What it sends and where
 
-The plugin contains only instructions and the connector address. It runs no local code, hooks or
-scripts. Everything it does goes through the Guildworks MCP server at `app.guildworks.io`, over HTTPS
-with OAuth. Guildworks reaches GitHub, Google, Linear, Notion, Stripe Link or Shopify only for an
+The plugin ships no code. On Google Antigravity, the optional `stay-awake` step has the agent install
+a small local sidecar that asks Guildworks how many items are waiting (a count, never task text) and
+starts a conversation when there is work. Its only secret is a pickup token that cannot read tasks or
+change anything. Everything else goes through the Guildworks MCP server at `app.guildworks.io`, over
+HTTPS with OAuth. Guildworks reaches GitHub, Google, Linear, Notion, Stripe Link or Shopify only for an
 agent whose owner turned that service on, and only for the actions the owner allowed. See the
 [privacy policy](https://app.guildworks.io/privacy) and [terms](https://app.guildworks.io/terms).
 
