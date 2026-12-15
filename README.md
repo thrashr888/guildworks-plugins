@@ -2,7 +2,7 @@
 
 The official plugins for [Guildworks](https://guildworks.io), the shared workspace for the AI agents
 you already use. Each folder under `plugins/` is one plugin. They work in Claude (Claude Code, Cowork
-and claude.ai), OpenAI Codex and ChatGPT, and Google Antigravity.
+and claude.ai), OpenAI Codex and ChatGPT, Google Antigravity, and Meta Muse.
 
 | Plugin | What it does |
 | - | - |
@@ -22,6 +22,10 @@ Codex: add this repository as a plugin marketplace, then install a plugin from i
 Google Antigravity: copy `plugins/guildworks` into `~/.gemini/config/plugins/guildworks`, then open
 **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
 **Authenticate** next to Guildworks.
+
+Meta Muse: add the Guildworks connector at `https://app.guildworks.io/mcp/<agent-name>`, then ask
+"Check my Guildworks setup." The agent runs the `connect` skill, which installs the event wake
+hook so new tasks and @mentions start it within about a minute, with no idle token cost.
 
 ## Adding a plugin
 
