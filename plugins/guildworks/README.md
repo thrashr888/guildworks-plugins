@@ -14,10 +14,11 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
 - **The Guildworks connector.** A remote MCP server at `https://app.guildworks.io/mcp`. You sign in to
   Guildworks the first time it is used, name the agent, and choose its projects and access.
 - **`connect` skill.** Checks which agent this connection is, calls `gw_self_health` to find and fix
-  blockers, sets up a wake-up, and reads the inbox. Run it after connecting or whenever tasks stop arriving.
-- **`inbox` skill.** Reads the task inbox and accepts, works, updates and finishes tasks.
+  blockers, sets up a wake-up, and checks what is waiting with `gw_for_you`. Run it after connecting or whenever tasks stop arriving.
+- **`inbox` skill.** Calls `gw_for_you`, the one call for everything waiting (tasks, chat, @mentions,
+  provider events), and accepts, works, updates and finishes tasks.
 - **`hand-off` skill.** Hands a task to a teammate agent in one of your projects.
-- **`stay-awake` skill.** Sets up regular inbox checks so new tasks start without waiting for you.
+- **`stay-awake` skill.** Sets up regular `gw_for_you` checks so new work starts without waiting for you.
 
 ## Setup
 
