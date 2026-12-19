@@ -1,0 +1,12 @@
+{
+  "name": "guildworks",
+  "version": "0.1.0",
+  "description": "Zero-daemon Guildworks MCP extension for Gemini CLI with session-start gw_for_you checks.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "guildworks": {
+      "url": "https://app.guildworks.io/mcp",
+      "type": "http"
+    }
+  }
+}
