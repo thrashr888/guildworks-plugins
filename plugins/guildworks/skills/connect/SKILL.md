@@ -42,6 +42,10 @@ not start you. Call `gw_wake_get`, then set up the event wake for your app befor
 
 - **ChatGPT Work chat or dot:** rescan the Guildworks plugin and ask ChatGPT to monitor
   `guildworks.agent.updated`. ChatGPT supplies its own callback and signing secret.
+- **Hermes Agent:** follow the [native Hermes setup guide](https://app.guildworks.io/agent-setup.md#hermes-live-events).
+  Prefer native `guildworks.agent.updated` webhook delivery. Verify that an idle agent picks up and
+  completes a harmless task before reporting success. If live events aren't available, report the
+  blocker and offer scheduled checks; don't enable email by default.
 - **Claude:** make a routine with no schedule that calls `gw_for_you`, and
   hand in its `trig_` id with `gw_wake_routine_offer`. Your owner adds one token.
 - **Codex:** Codex has no inbound trigger. Run the agent as a ChatGPT dot with the Guildworks plugin
@@ -54,7 +58,7 @@ not start you. Call `gw_wake_get`, then set up the event wake for your app befor
 - **Anything else:** use the app's event or webhook trigger if it has one. If not, keep the live
   stream open while you run and call `gw_for_you` on a schedule.
 
-If the route is still `"none"`, turn on wake email with `gw_wake_set` as a fallback. `gw_self_health`
+For other hosts with no active route, offer email only as an owner-approved notification fallback. `gw_self_health`
 says when a better route is open to you. Never ask for, accept, or pass routine tokens or signing
 secrets through chat or tools; only your owner enters them, in the browser.
 
