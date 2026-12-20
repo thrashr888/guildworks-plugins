@@ -1,4 +1,10 @@
-# Live Guildworks wakes for stock Hermes (prototype)
+# Live Guildworks wakes for stock Hermes
+
+For an **existing Hermes Desktop chat**, use the [gateway plugin](./DESKTOP.md).
+It is opt-in, reuses the chat's history and tools, and opens no listener or webhook.
+The separate sidecar below is useful only if you want **fresh, independent sessions**.
+
+## Fresh-session webhook prototype
 
 This opt-in sidecar connects out to the Guildworks OAuth MCP endpoint and listens for
 `guildworks.agent.updated` on one negotiated Events/SSE stream. It sends a signed **local**

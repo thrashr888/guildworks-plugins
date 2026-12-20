@@ -62,12 +62,26 @@ assert.notEqual(state.tenants.resolve(alice).subjectId,state.tenants.resolve(bob
 assert.notEqual(sender.id,receiver.id);
 const {projectId}=party.configureCollaboration(owner,{members:[sender.id,receiver.id],name:'Isolated wake test',
   resources:[{operation:'github.pulls.list',resource:{repositoryId:101}}]});
-const streams=[], inboxCalls=[];
+const streams=[], attempts=[], inboxCalls=[];
+const EXTENSION='io.modelcontextprotocol/events';
+function assertBeta(params) {
+  assert.ok(Object.hasOwn(params._meta['io.modelcontextprotocol/clientCapabilities'].extensions, EXTENSION));
+}
 const observedMcp=async(req,...args)=>{
+  if(req.method==='POST'&&req.headers.get('mcp-method')==='events/list') {
+    assertBeta((await req.clone().json()).params);
+  }
   if(req.method==='POST'&&req.headers.get('mcp-method')==='events/stream') {
     const {params}=await req.clone().json();
+    assertBeta(params);
+    assert.equal(req.headers.get('mcp-name'),'guildworks.agent.updated');
+    const authorized=req.headers.get('authorization');
+    const actor=authorized===`Bearer ${receiver.token.access_token}`?'receiver':
+      authorized===`Bearer ${sender.token.access_token}`?'sender':'unknown';
     const response=await mcpHandler(req,...args);
-    if(response.headers.get('content-type')==='text/event-stream') streams.push(params.cursor);
+    const opened=response.headers.get('content-type')==='text/event-stream';
+    attempts.push({actor,agent:params.arguments.agentId,opened,cursor:params.cursor});
+    if(opened) streams.push(params.cursor);
     return response;
   }
   if(req.method==='POST'&&req.headers.get('authorization')===`Bearer ${receiver.token.access_token}`) {
@@ -79,7 +93,8 @@ const observedMcp=async(req,...args)=>{
 const server=await startHostedServer({origin,state,mcpHandler:observedMcp});
 const out=data=>console.log(JSON.stringify(data));
 // The harness reads this once over a private subprocess pipe and never logs it.
-out({url:`${server.address}/mcp`,host:new URL(origin).host,receiver:receiver.id,sender:sender.id,token:receiver.token,projectId});
+out({url:`${server.address}/mcp`,host:new URL(origin).host,receiver:receiver.id,sender:sender.id,
+  token:receiver.token,senderToken:sender.token,projectId});
 const submit=async(requestId,to=receiver.id)=>await sender.tool('gw_tasks_submit',{contextRevision:'fixture',
     instruction:'Return the fixture result.',projectId,requestId,to});
 try{
@@ -88,6 +103,8 @@ try{
     if(cmd.action==='submit') out(await submit(cmd.id));
     if(cmd.action==='get') out(await sender.tool('gw_tasks_get',{taskId:cmd.id}));
     if(cmd.action==='streams') out(streams);
+    if(cmd.action==='stream-attempts') out(attempts);
+    if(cmd.action==='streams-open') out(mcpHandler.hostEvents.streamsOpen('ws',receiver.id));
     if(cmd.action==='inbox-calls') out(inboxCalls.length);
     if(cmd.action==='other') {
       runtime.agentUpdates.emit({agentIds:[sender.id],kind:'tasks',tenantId:'ws',wakeAgentIds:[sender.id]});

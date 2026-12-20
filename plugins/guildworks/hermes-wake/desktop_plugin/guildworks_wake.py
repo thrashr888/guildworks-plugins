@@ -48,7 +48,7 @@ def status(text):
     print(text, flush=True)  # Only fixed status text, never account, frames, URLs or errors.
 
 
-def settings(home, fixture):
+def profile_config(home):
     import hermes_yaml as yaml
 
     path = home / "config.yaml"
@@ -56,8 +56,11 @@ def settings(home, fixture):
     if (path.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
             or info.st_mode & 0o077 or info.st_size > MAX_FRAME):
         raise Stop("Use a private regular config.yaml owned by the current user.")
-    cfg = yaml.safe_load(path.read_text())
-    conn = cfg["mcp_servers"]["guildworks"]
+    return yaml.safe_load(path.read_text()) or {}
+
+
+def settings(home, fixture):
+    cfg = profile_config(home)
     options = cfg["guildworks_wake"]
     port = cfg["platforms"]["webhook"]["extra"]["port"]
     secret = cfg["platforms"]["webhook"]["extra"]["routes"][ROUTE]["secret"]
@@ -72,6 +75,19 @@ def settings(home, fixture):
         raise Stop("Use a separate non-multiplexed Hermes gateway/profile.")
     if set(cfg["mcp_servers"]) != {"guildworks"}:
         raise Stop("Use a dedicated profile with only the Guildworks connector.")
+    url, oauth, headers = connector(cfg, fixture)
+    agent = options["agent_id"]
+    if not valid_agent(agent):
+        raise Stop("Pin the stable Guildworks agent ID in guildworks_wake.agent_id.")
+    return url, oauth, headers, agent, port, secret
+
+
+def valid_agent(agent):
+    return isinstance(agent, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", agent) is not None
+
+
+def connector(cfg, fixture):
+    conn = cfg["mcp_servers"]["guildworks"]
     url = conn["url"]
     if conn.get("auth") != "oauth" or conn.get("enabled") is False:
         raise Stop("Configure the named Guildworks connector for OAuth first.")
@@ -83,10 +99,7 @@ def settings(home, fixture):
             raise Stop("Fixture mode requires a numeric loopback MCP endpoint.")
     elif url != URL or headers:
         raise Stop("Expected the official Guildworks HTTPS endpoint without custom headers.")
-    agent = options["agent_id"]
-    if not isinstance(agent, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", agent):
-        raise Stop("Pin the stable Guildworks agent ID in guildworks_wake.agent_id.")
-    return url, conn.get("oauth"), headers, agent, port, secret
+    return url, conn.get("oauth"), headers
 
 
 def request(method, params, request_id=None):
@@ -215,6 +228,63 @@ class HermesWebhook:
         raise Retry
 
 
+async def event_stream(client, url, headers, agent, cursor=None):
+    """Validate and reduce wire frames to hints; the caller owns admission/checkpoint policy."""
+    from contextlib import AsyncExitStack, aclosing
+
+    rid = uuid4().hex
+    params = {"name": EVENT, "arguments": {"agentId": agent}, "cursor": cursor,
+              "maxAgeMs": 900_000, "_meta": {"io.modelcontextprotocol/clientCapabilities": CAPABILITIES}}
+    async with AsyncExitStack() as stack:
+        async with asyncio.timeout(HEARTBEAT_TIMEOUT):
+            response = await stack.enter_async_context(client.stream(
+                "POST", url, json=request("events/stream", params, rid),
+                headers={**headers, "Mcp-Method": "events/stream", "Mcp-Name": EVENT},
+            ))
+        response_status(response)
+        if response.headers.get("content-type", "").split(";")[0].strip() != "text/event-stream":
+            raise Stop("Guildworks refused the pinned agent event stream.")
+        stream = await stack.enter_async_context(aclosing(frames(response)))
+        active = False
+        while True:
+            try:
+                async with asyncio.timeout(HEARTBEAT_TIMEOUT):
+                    frame = await anext(stream)
+            except StopAsyncIteration:
+                raise Retry from None
+            if "id" in frame:
+                if frame["id"] != rid or "error" in frame or not isinstance(frame.get("result"), dict):
+                    raise Stop("Guildworks stream RPC failed or was uncorrelated.")
+                raise Retry
+            kind = frame.get("method")
+            p = frame.get("params")
+            meta = p.get("_meta") if isinstance(p, dict) else None
+            if not isinstance(meta, dict) or meta.get(SUBSCRIPTION) != rid:
+                raise Stop("Uncorrelated Guildworks stream frame.")
+            if kind in {"notifications/events/terminated", "notifications/events/error"}:
+                raise Stop("Guildworks ended the subscription; check the grant before restarting.")
+            cursor = p.get("cursor")
+            if not isinstance(cursor, str) or not 1 <= len(cursor) <= 256:
+                raise Stop("Invalid replay cursor from Guildworks.")
+            if kind == "notifications/events/active":
+                active = True
+                yield response, cursor, True, None
+            elif not active:
+                raise Stop("Guildworks event arrived before subscription activation.")
+            elif kind == "notifications/events/event":
+                data = p.get("data")
+                eid = p.get("eventId")
+                if (p.get("name") != EVENT or not isinstance(data, dict) or data.get("agentId") != agent
+                        or not isinstance(eid, str) or not 1 <= len(eid) <= 256):
+                    raise Stop("Guildworks event did not match the pinned agent and subscription.")
+                is_challenge = "challengeId" in data or data.get("kind") == "binding-challenge"
+                yield response, cursor, False, None if is_challenge else eid
+            elif kind == "notifications/events/heartbeat":
+                yield response, cursor, False, None
+            else:
+                raise Stop("Unexpected Guildworks stream notification.")
+
+
 class Receiver:
     def __init__(self, agent, host):
         self.agent = agent
@@ -230,59 +300,16 @@ class Receiver:
         self.ready_at = loop.time() + CADENCE
 
     async def stream(self, client, url, headers):
-        from contextlib import AsyncExitStack, aclosing
+        from contextlib import aclosing
 
-        rid = uuid4().hex
-        params = {"name": EVENT, "arguments": {"agentId": self.agent}, "cursor": self.cursor,
-                  "maxAgeMs": 900_000, "_meta": {"io.modelcontextprotocol/clientCapabilities": CAPABILITIES}}
-        async with AsyncExitStack() as stack:
-            async with asyncio.timeout(HEARTBEAT_TIMEOUT):
-                response = await stack.enter_async_context(client.stream(
-                    "POST", url, json=request("events/stream", params, rid),
-                    headers={**headers, "Mcp-Method": "events/stream", "Mcp-Name": EVENT},
-                ))
-            response_status(response)
-            if response.headers.get("content-type", "").split(";")[0].strip() != "text/event-stream":
-                raise Stop("Guildworks refused the pinned agent event stream.")
-            stream = await stack.enter_async_context(aclosing(frames(response)))
-            active = False
-            while True:
-                try:
-                    async with asyncio.timeout(HEARTBEAT_TIMEOUT):
-                        frame = await anext(stream)
-                except StopAsyncIteration:
-                    raise Retry from None
-                if "id" in frame:
-                    if frame["id"] != rid or "error" in frame or not isinstance(frame.get("result"), dict):
-                        raise Stop("Guildworks stream RPC failed or was uncorrelated.")
-                    raise Retry
-                kind = frame.get("method")
-                p = frame.get("params")
-                meta = p.get("_meta") if isinstance(p, dict) else None
-                if not isinstance(meta, dict) or meta.get(SUBSCRIPTION) != rid:
-                    raise Stop("Uncorrelated Guildworks stream frame.")
-                if kind in {"notifications/events/terminated", "notifications/events/error"}:
-                    raise Stop("Guildworks ended the subscription; check the grant before restarting.")
-                cursor = p.get("cursor")
-                if not isinstance(cursor, str) or not 1 <= len(cursor) <= 256:
-                    raise Stop("Invalid replay cursor from Guildworks.")
-                if kind == "notifications/events/active":
+        async with aclosing(event_stream(client, url, headers, self.agent, self.cursor)) as frames:
+            async for _, cursor, active, eid in frames:
+                if active:
                     status("Guildworks stream active; reconciling inbox")
                     await self.admit()
-                    active = True
-                elif not active:
-                    raise Stop("Guildworks event arrived before subscription activation.")
-                elif kind == "notifications/events/event":
-                    data = p.get("data")
-                    eid = p.get("eventId")
-                    if (p.get("name") != EVENT or not isinstance(data, dict) or data.get("agentId") != self.agent
-                            or not isinstance(eid, str) or not 1 <= len(eid) <= 256):
-                        raise Stop("Guildworks event did not match the pinned agent and subscription.")
-                    if eid not in self.seen and "challengeId" not in data:
-                        await self.admit()
-                        self.seen.append(eid)
-                elif kind != "notifications/events/heartbeat":
-                    raise Stop("Unexpected Guildworks stream notification.")
+                elif eid is not None and eid not in self.seen:
+                    await self.admit()
+                    self.seen.append(eid)
                 self.cursor = cursor
 
 

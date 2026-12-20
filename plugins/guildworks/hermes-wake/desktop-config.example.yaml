@@ -1,0 +1,12 @@
+# Merge into the Desktop chat owner's config.yaml. Do not replace the profile config.
+# The plugin can be enabled to confirm the route while injection stays off.
+mcp_servers:
+  guildworks:
+    url: https://app.guildworks.io/mcp
+    auth: oauth
+plugins:
+  entries:
+    guildworks-desktop-wake:
+      allow_gateway_injection: false
+      agent_id: REPLACE_WITH_STABLE_GUILDWORKS_AGENT_ID
+      session_key: REPLACE_WITH_EXACT_DESKTOP_ROUTE_FROM_SLASH_COMMAND

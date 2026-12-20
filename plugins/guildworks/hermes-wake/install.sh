@@ -12,6 +12,6 @@ esac
 source_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 # Never modify an existing install or profile; nothing starts automatically.
 mkdir -m 700 -- "$1"
-install -m 700 -- "$source_dir/guildworks_wake.py" "$1/guildworks-wake.py"
+install -m 700 -- "$source_dir/desktop_plugin/guildworks_wake.py" "$1/guildworks-wake.py"
 install -m 600 -- "$source_dir/config.example.yaml" "$1/config.example.yaml"
 printf '%s\n' 'Installed Guildworks Hermes wake adapter; no gateway, configuration or OAuth changes made.'

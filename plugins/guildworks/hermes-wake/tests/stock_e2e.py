@@ -16,7 +16,7 @@ from uuid import uuid4
 TESTS = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(TESTS.parent))
-import guildworks_wake as adapter
+import desktop_plugin.guildworks_wake as adapter
 
 
 def port():
