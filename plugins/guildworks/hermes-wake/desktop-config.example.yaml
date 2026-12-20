@@ -2,6 +2,8 @@
 # The plugin can be enabled to confirm the route while injection stays off.
 mcp_servers:
   guildworks:
+    # New connectors only. Preserve the exact URL and OAuth settings of an existing grant.
+    # Use the official URL issued for the agent, e.g. https://app.guildworks.io/mcp/hermes.
     url: https://app.guildworks.io/mcp
     auth: oauth
 plugins:

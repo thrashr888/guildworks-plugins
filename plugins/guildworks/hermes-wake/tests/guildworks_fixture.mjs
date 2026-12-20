@@ -7,7 +7,8 @@ import {createInterface} from 'node:readline';
 import {pathToFileURL} from 'node:url';
 import path from 'node:path';
 
-const [root,stateDir]=process.argv.slice(2);
+const [root,stateDir,receiverPath='/mcp']=process.argv.slice(2);
+assert.ok(['/mcp','/mcp/hermes'].includes(receiverPath));
 const load=relative=>import(pathToFileURL(path.join(root,relative)));
 const {loadHostedRuntimeConfig,openHostedRuntime}=await load('src/hosted-runtime.js');
 const {composeHostedOnboarding}=await load('src/onboarding/runtime-composition.mjs');
@@ -35,11 +36,11 @@ const call=async(route,body,headers={})=>{
   const text=await response.text();
   return JSON.parse(text.match(/^data: (.*)$/m)?.[1]??text);
 };
-async function connect(actor,name,port){
+async function connect(actor,name,port,route='/mcp'){
   const auth={cookie:state.sessions.issue(state.tenants.resolve(actor)).cookie,origin};
   const client=await call('/oauth/register',{client_name:'Hermes gateway fixture',redirect_uris:[`http://127.0.0.1:${port}/callback`]});
   const verifier='x'.repeat(43);
-  const scope={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:`${origin}/mcp`};
+  const scope={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:`${origin}${route}`};
   const authorize=new URLSearchParams({...scope,code_challenge:createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method:'S256',response_type:'code',scope:scopes.join(' ')});
   const consent=await call(`/oauth/authorize?${authorize}`,undefined,auth);
@@ -50,24 +51,45 @@ async function connect(actor,name,port){
     {'content-type':'application/x-www-form-urlencoded'});
   assert.ok(token.access_token);
   async function tool(name,args={}){
-    const reply=await call('/mcp',{id:++serial,jsonrpc:'2.0',method:'tools/call',params:{name,arguments:args}},
+    const reply=await call(route,{id:++serial,jsonrpc:'2.0',method:'tools/call',params:{name,arguments:args}},
       {authorization:`Bearer ${token.access_token}`,'mcp-protocol-version':'2025-06-18'});
     assert.ok(reply.result && !reply.result.isError,JSON.stringify(reply));
     return JSON.parse(reply.result.content[0].text);
   }
   return {id:(await tool('gw_access_extension_status')).you.agentId,token,tool};
 }
-const sender=await connect(alice,'Sender',1111), receiver=await connect(bob,'Receiver',2222);
+const sender=await connect(alice,'Sender',1111), receiver=await connect(bob,receiverPath==='/mcp'?'Receiver':'Hermes',2222,receiverPath);
 assert.notEqual(state.tenants.resolve(alice).subjectId,state.tenants.resolve(bob).subjectId);
 assert.notEqual(sender.id,receiver.id);
 const {projectId}=party.configureCollaboration(owner,{members:[sender.id,receiver.id],name:'Isolated wake test',
   resources:[{operation:'github.pulls.list',resource:{repositoryId:101}}]});
 const streams=[], attempts=[], inboxCalls=[];
+const replacementRefusals=[];
+let redirectEnabled=false, redirects=0, redirectTargetHits=0;
 const EXTENSION='io.modelcontextprotocol/events';
 function assertBeta(params) {
   assert.ok(Object.hasOwn(params._meta['io.modelcontextprotocol/clientCapabilities'].extensions, EXTENSION));
 }
 const observedMcp=async(req,...args)=>{
+  const pathname=new URL(req.url).pathname;
+  if (pathname==='/mcp/redirect-target') {
+    redirectTargetHits++;
+    return new Response(null,{status:404});
+  }
+  if(receiverPath!=='/mcp'&&req.method==='POST') assert.equal(pathname,receiverPath);
+  if(req.headers.get('mcp-method')==='initialize') {
+    if(redirectEnabled) {
+      redirects++;
+      return new Response(null,{status:307,headers:{location:'/mcp/redirect-target'}});
+    }
+    if(receiverPath!=='/mcp'&&req.headers.get('authorization')===`Bearer ${sender.token.access_token}`) {
+      const response=await mcpHandler(req,...args);
+      assert.equal(response.status,401);
+      replacementRefusals.push(response.status);
+      // Keep the hosted server's synthetic public origin out of SDK discovery requests.
+      return new Response(null,{status:401});
+    }
+  }
   if(req.method==='POST'&&req.headers.get('mcp-method')==='events/list') {
     assertBeta((await req.clone().json()).params);
   }
@@ -93,7 +115,7 @@ const observedMcp=async(req,...args)=>{
 const server=await startHostedServer({origin,state,mcpHandler:observedMcp});
 const out=data=>console.log(JSON.stringify(data));
 // The harness reads this once over a private subprocess pipe and never logs it.
-out({url:`${server.address}/mcp`,host:new URL(origin).host,receiver:receiver.id,sender:sender.id,
+out({url:`${server.address}${receiverPath}`,host:new URL(origin).host,receiver:receiver.id,sender:sender.id,
   token:receiver.token,senderToken:sender.token,projectId});
 const submit=async(requestId,to=receiver.id)=>await sender.tool('gw_tasks_submit',{contextRevision:'fixture',
     instruction:'Return the fixture result.',projectId,requestId,to});
@@ -104,6 +126,9 @@ try{
     if(cmd.action==='get') out(await sender.tool('gw_tasks_get',{taskId:cmd.id}));
     if(cmd.action==='streams') out(streams);
     if(cmd.action==='stream-attempts') out(attempts);
+    if(cmd.action==='replacement-refusals') out(replacementRefusals.length);
+    if(cmd.action==='redirect-on') { redirectEnabled=true; out(true); }
+    if(cmd.action==='redirect-off') { redirectEnabled=false; out({redirects,redirectTargetHits}); }
     if(cmd.action==='streams-open') out(mcpHandler.hostEvents.streamsOpen('ws',receiver.id));
     if(cmd.action==='inbox-calls') out(inboxCalls.length);
     if(cmd.action==='other') {

@@ -68,7 +68,7 @@ def first_tasks(value):
 async def main(args):
     stock = args.hermes_root.resolve()
     sys.path.insert(0, str(stock))
-    import hermes_bootstrap  # noqa: F401
+    # The fixture driver uses the supplied dependency venv without booting against the live HOME.
     import hermes_yaml as yaml
     from mcp.shared.auth import OAuthToken
     from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall, write_hermes_home
@@ -89,7 +89,7 @@ async def main(args):
                    HERMES_DISABLE_LAZY_INSTALLS='1', HERMES_GATEWAY_LOCK_DIR=str(root / 'locks'),
                    PYTHONUNBUFFERED='1', AWS_EC2_METADATA_DISABLED='true', GUILDWORKS_DESKTOP_WAKE_FIXTURE='1')
         async with process('node', '--no-warnings', str(TESTS / 'guildworks_fixture.mjs'),
-                           str(args.guildworks_root.resolve()), str(root / 'gw-state'), env=env,
+                           str(args.guildworks_root.resolve()), str(root / 'gw-state'), '/mcp/hermes', env=env,
                            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE) as fixture:
             async def read():
                 line = await asyncio.wait_for(fixture.stdout.readline(), 10)
@@ -102,7 +102,7 @@ async def main(args):
                 return await read()
 
             ready = await read()  # Private pipe: never print the grants.
-            assert ready['url'].startswith('http://127.0.0.1:')
+            assert ready['url'].startswith('http://127.0.0.1:') and ready['url'].endswith('/mcp/hermes')
             secrets = [token[key] for token in (ready['token'], ready['senderToken'])
                        for key in ('access_token', 'refresh_token') if token.get(key)]
             event_uri = f"guildworks://agent/{ready['receiver']}/tasks"
@@ -164,6 +164,9 @@ async def main(args):
                     await storage.set_tokens(OAuthToken.model_validate(ready[name]))
 
                 await grant('token')
+                assert await storage.get_tokens() is not None
+                shared_url = ready['url'].removesuffix('/hermes')
+                assert await HermesTokenStorage('guildworks', hermes_home=target, server_url=shared_url).get_tokens() is None
                 # The other home holds a different grant for the same connector and endpoint.
                 await HermesTokenStorage('guildworks', hermes_home=home, server_url=ready['url']).set_tokens(
                     OAuthToken.model_validate(ready['senderToken']))
@@ -221,6 +224,18 @@ async def main(args):
                                 cfg_path.write_text(json.dumps(loaded))
 
                             async def cli(action):
+                                if args.offline_reload:
+                                    # Exercise the same stock reload verb without asking the CLI
+                                    # package manager to resolve/install into the disposable home.
+                                    loaded = yaml.safe_load(cfg_path.read_text())
+                                    enabled = action == 'enable'
+                                    loaded['plugins'].update(enabled=[PLUGIN] if enabled else [],
+                                                             disabled=[] if enabled else [PLUGIN])
+                                    cfg_path.write_text(json.dumps(loaded))
+                                    reply = control(home, 'reload-plugins', {'home': str(target)})
+                                    active = any(item['key'] == PLUGIN for item in reply['activations'])
+                                    assert reply['reloaded'] and active == enabled, reply
+                                    return
                                 async with process(*launch, '-p', 'inbox', 'plugins', action, PLUGIN,
                                                    env=env, cwd=root, stdout=asyncio.subprocess.PIPE,
                                                    stderr=asyncio.subprocess.STDOUT) as child:
@@ -243,7 +258,15 @@ async def main(args):
                             print('PASS read-only slash command reported exact live Desktop route with injection off', flush=True)
                             await cli('disable')
 
-                            update(allow_gateway_injection=True, session_key=route, agent_id=ready['sender'])
+                            update(allow_gateway_injection=True, session_key=route, agent_id=ready['receiver'])
+                            await command('redirect-on')
+                            await cli('enable')
+                            await until(lambda: log_contains('Guildworks refused the request'), 'MCP redirect refused')
+                            await cli('disable')
+                            assert await command('redirect-off') == {'redirects': 1, 'redirectTargetHits': 0}
+                            assert not await command('stream-attempts') and not admissions(target)
+
+                            update(agent_id=ready['sender'])
                             await cli('enable')
 
                             async def denied_agent():
@@ -305,10 +328,10 @@ async def main(args):
                             replaced = await command('submit', 'replaced-token')
 
                             async def denied_replacement():
-                                return {'actor': 'sender', 'agent': ready['receiver'], 'opened': False, 'cursor': None} in (
-                                    await command('stream-attempts'))
+                                return await command('replacement-refusals') > 0
 
-                            await until(denied_replacement, 'replacement grant re-negotiated without cursor and failed pin')
+                            await until(denied_replacement, 'replacement grant re-negotiated and the named route refused it')
+                            assert not any(row['actor'] == 'sender' for row in await command('stream-attempts'))
                             assert len(wakes) == 3 and not await finished(replaced)
                             await cli('disable')
                             await grant('token')
@@ -344,4 +367,6 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     for key in ('hermes-root', 'hermes-python', 'guildworks-root', 'scratch'):
         cli.add_argument(f'--{key}', type=Path, required=True)
+    cli.add_argument('--offline-reload', action='store_true',
+                     help='Reload the disposable profile through the stock control socket without CLI package admission')
     asyncio.run(main(cli.parse_args()))

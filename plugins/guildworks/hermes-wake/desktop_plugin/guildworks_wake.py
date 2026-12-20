@@ -16,14 +16,17 @@ import sys
 import time
 from collections import deque
 from pathlib import Path
-from urllib.parse import urlsplit
 from uuid import uuid4
 
 EVENT = "guildworks.agent.updated"
 EXTENSION = "io.modelcontextprotocol/events"
 CAPABILITIES = {"extensions": {EXTENSION: {}}}
 SUBSCRIPTION = "io.modelcontextprotocol/subscriptionId"
-URL = "https://app.guildworks.io/mcp"
+ORIGIN = "https://app.guildworks.io"
+# Guildworks emits lowercase named connectors and oa_ IDs (mcp-onboarding.mjs).
+NAMED_PATH = re.compile(r"/mcp/[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?")
+PINNED_PATH = re.compile(r"/mcp/agents/(oa_[A-Za-z0-9_-]{1,64})")
+FIXTURE_URL = re.compile(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})(/mcp.*)")
 VERSION = "2025-06-18"
 ROUTE = "guildworks-wake"
 PROMPT = (
@@ -86,18 +89,33 @@ def valid_agent(agent):
     return isinstance(agent, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", agent) is not None
 
 
-def connector(cfg, fixture):
+def connector_path(path, agent):
+    if path == "/mcp":
+        return True
+    if not valid_agent(agent):
+        return False  # The separate webhook sidecar still supports the shared endpoint only.
+    if path != "/mcp/agents" and NAMED_PATH.fullmatch(path):
+        return True  # Only the server's authorized stream can attest the stable agent for a label.
+    explicit = PINNED_PATH.fullmatch(path)
+    return explicit is not None and explicit[1] == agent
+
+
+def connector(cfg, fixture, *, agent=None):
     conn = cfg["mcp_servers"]["guildworks"]
     url = conn["url"]
     if conn.get("auth") != "oauth" or conn.get("enabled") is False:
         raise Stop("Configure the named Guildworks connector for OAuth first.")
     headers = conn.get("headers", {})
+    if not isinstance(url, str) or not isinstance(headers, dict):
+        raise Stop("Expected a literal Guildworks OAuth URL and valid connector headers.")
+    # Validate the literal configured URL before HTTP or OAuth can normalize it. Pass it through
+    # unchanged: the in-chat MCP connector and the listener must use the same native OAuth key.
     if fixture:
-        dest = urlsplit(url)
-        if (dest.scheme != "http" or not dest.port or dest.netloc != f"127.0.0.1:{dest.port}"
-                or dest.path != "/mcp" or dest.fragment or dest.query or set(headers) - {"Host"}):
+        dest = FIXTURE_URL.fullmatch(url)
+        if (not dest or int(dest[1]) > 65535 or not connector_path(dest[2], agent)
+                or set(headers) - {"Host"}):
             raise Stop("Fixture mode requires a numeric loopback MCP endpoint.")
-    elif url != URL or headers:
+    elif not url.startswith(ORIGIN) or not connector_path(url[len(ORIGIN):], agent) or headers:
         raise Stop("Expected the official Guildworks HTTPS endpoint without custom headers.")
     return url, conn.get("oauth"), headers
 

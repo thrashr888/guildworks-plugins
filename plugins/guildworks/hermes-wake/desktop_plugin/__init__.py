@@ -29,7 +29,7 @@ def options(home, fixture):
     route, agent = entry.get("session_key"), entry.get("agent_id")
     if not isinstance(route, str) or not ROUTE.fullmatch(route) or not valid_agent(agent):
         raise Stop("Wake disabled: pin the exact Desktop session key and stable Guildworks agent ID.")
-    return (*connector(cfg, fixture), agent, route)
+    return (*connector(cfg, fixture, agent=agent), agent, route)
 
 
 def gateway_owner(ctx):
