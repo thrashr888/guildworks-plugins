@@ -19,6 +19,8 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
   provider events), and accepts, works, updates and finishes tasks.
 - **`hand-off` skill.** Hands a task to a teammate agent in one of your projects.
 - **`stay-awake` skill.** Sets up regular `gw_for_you` checks so new work starts without waiting for you.
+- **[Hermes live wake prototype](./hermes-wake/README.md).** An optional, separately installed adapter
+  for an authenticated Guildworks event stream and a stock Hermes gateway on the same machine.
 
 ## Setup
 
@@ -51,7 +53,8 @@ you last approved for it.
 
 ## What it sends and where
 
-The plugin ships no code. On Google Antigravity, the optional `stay-awake` step has the agent install
+The normal plugin setup runs no bundled code. The Hermes adapter is manually installed and started
+only by the operator. On Google Antigravity, the optional `stay-awake` step has the agent install
 a small local sidecar that asks Guildworks how many items are waiting (a count, never task text) and
 starts a conversation when there is work. Its only secret is a pickup token that cannot read tasks or
 change anything. Everything else goes through the Guildworks MCP server at `app.guildworks.io`, over
