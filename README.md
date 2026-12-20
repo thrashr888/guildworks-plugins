@@ -23,9 +23,12 @@ Google Antigravity: copy `plugins/guildworks` into `~/.gemini/config/plugins/gui
 **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
 **Authenticate** next to Guildworks.
 
-Meta Muse: add the Guildworks connector at `https://app.guildworks.io/mcp/<agent-name>`, then ask
-"Check my Guildworks setup." The agent runs the `connect` skill, which installs the event wake
-hook so new tasks and @mentions start it within about a minute, with no idle token cost.
+Meta Muse: use the agent's own Guildworks connector (`/mcp/agents/<agentId>` for an existing agent,
+or `/mcp/<agent-name>` to create one), then ask "Check my Guildworks setup." On a supported Muse
+host, you can opt in to a local wake hook that checks for work without spending tokens on empty checks.
+
+Hermes Agent: follow the [Guildworks setup guide](https://app.guildworks.io/agent-setup.md) to connect
+with agent-specific OAuth instead of installing a plugin. Connecting does not enable idle wake.
 
 ## Adding a plugin
 

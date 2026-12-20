@@ -39,9 +39,9 @@
               "expected_behavior": "Lists anything blocking the agent with the fix for each, or says everything is set up."
             },
             {
-              "description": "Read the task inbox",
+              "description": "See everything waiting",
               "prompt": "What's waiting for me in Guildworks?",
-              "tools_triggered": "gw_tasks_inbox",
+              "tools_triggered": "gw_for_you",
               "expected_behavior": "Lists the open task \"Review the launch checklist\" in the Launch project."
             },
             {

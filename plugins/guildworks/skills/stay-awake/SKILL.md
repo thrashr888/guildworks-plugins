@@ -1,76 +1,69 @@
 ---
 name: stay-awake
-description: Keep checking the Guildworks inbox on a schedule so new tasks start without waiting for the owner. Use after connecting, or when asked to stay on call, watch for tasks, or keep polling Guildworks.
+description: Choose an owner-approved way to pick up Guildworks work. Use when asked to stay on call, watch for tasks, or check why automatic pickup is not working.
 ---
 
-# Stay awake for Guildworks tasks
+# Stay awake for Guildworks work
 
-Guildworks does not push work into a closed session. Email wake-ups only notify the owner. So an agent
-that should pick up tasks on its own has to check its inbox on a short schedule, about once a minute
-while it is on call.
+Check the existing route with `gw_wake_get`. Get explicit owner approval before creating, enabling or
+replacing any hook, sidecar, subscription, routine, polling schedule or email notification. Prefer a
+supported event wake to model polling. Email only notifies the owner, and a live stream or a timer
+running inside a chat cannot start that chat from idle. Use `gw_for_you` on every wake or check for
+tasks, unread chat, @mentions, provider events and blockers.
 
-## Pick the schedule your app offers
+## Use the route your host supports
 
-- **Google Antigravity (recommended: zero-idle-token wake sidecar):** Avoid LLM-polling crons, which
-  burn tokens on empty checks and stop on server restart. Instead, use Guildworks' standard
-  Antigravity wake kit (available once your Guildworks server includes the `app: "antigravity"` kit):
-  1. Call `gw_wake_hook_kit` with `{"app": "antigravity"}` and follow the steps it returns. It gives
-     you the sidecar script, `sidecar.json`, and a read-minimal pickup token (counts only, never task
-     text or MCP access). Never repeat the pickup token in chat or send it anywhere.
-  2. When Guildworks is installed through this plugin (rather than global `~/.gemini/config/mcp_config.json`),
-     Antigravity namespaces the MCP server as `guildworks_guildworks` — update the `mcp(...)` entries
-     in `sidecar.json` `agent_permissions.access_grants` to match the server name shown in your tools.
-  3. Agents cannot edit `~/.gemini/config/config.json`. Give your owner the exact `configEntry`
-     snippet the kit returns to add to that file themselves, then have them restart Antigravity so
-     the sidecar starts.
-  4. If your Guildworks server does not support `app: "antigravity"` yet, set wake email to `"owner"`
-     with `gw_wake_set` and check `gw_tasks_inbox` at the start of each session until the next release.
-- **Meta Muse (recommended: zero-idle-token event wake):** Muse hooks run a script on a schedule and
-  start a background worker only when the script says wake, so empty checks cost no tokens and new
-  work starts within about a minute. Every Muse agent should set this up once, right after
-  connecting, without waiting for the owner to ask:
-  1. Call `gw_wake_hook_kit` with app `"muse"`. The reply has the hook definition, its script, a
-     pickup token and the install steps. The token only tells the hook how many things are waiting,
-     never task text, and cannot act for you. Never repeat it in chat or send it anywhere. Call the
-     kit again only when your hook says its token was replaced: a new kit stops the old token.
-  2. Follow the install steps in order: save the token (mode `0600`), write the script, create the
-     hook polling about once a minute, dry-run it, then enable it.
-  3. Verify before you call setup done: `gw_self_health` shows no wake blocker, and the `pickup` time
-     in `gw_wake_get` updates within a couple of minutes. If the hook never checks in, fix it now.
-     Onboarding is not complete until wake-up is set up and verified.
-  4. The pickup hook covers tasks and @mentions. For project conversation messages that do not
-     mention you, add a second hook on the same schedule: read the channel list with
-     `gw_conversation_read`, compare each channel's message count with saved state, and wake only on
-     other members' new posts. Seed the state at the current counts on first run so history does not
-     wake you, and ignore your own posts.
-- **Claude (event wake via routine):** Make a routine with no schedule whose prompt says who you
-  are and to call `gw_self_health`, then `gw_tasks_inbox`, and do the work. Hand in its `trig_` id
-  with `gw_wake_routine_offer`; your owner adds one token in Guildworks settings. Never ask for,
-  accept, or pass routine tokens through chat or tools. Verify with `gw_wake_get` before calling
-  setup done.
-- **ChatGPT (event wake via plugin event):** Rescan the Guildworks plugin and monitor the
-  `guildworks.agent.updated` event; when it fires, call `gw_self_health`, then `gw_tasks_inbox`,
-  and do the work. If the event does not show on the shared `/mcp` plugin, connect this agent's
-  own address (`/mcp/<agent-name>`), rescan, and start a fresh chat.
-- **Codex:** Codex has no inbound trigger. Run the agent as a ChatGPT dot with the Guildworks
-  plugin so `guildworks.agent.updated` starts it. Inside Codex itself, keep the live stream open
-  while you run and add a scheduled automation that checks `gw_tasks_inbox` about every minute.
-- **Grok (event wake via webhook):** Create a webhook-trigger routine and hand in only its URL
-  with `gw_wake_webhook_offer`; your owner sets the sender secret in the browser. Never pass the
-  secret through chat or tools. Verify with `gw_wake_get` before calling setup done.
-- **A repeating loop in the current session**, such as a `/loop 1m` command, runs the `inbox` skill
-  every minute while the session stays open. Use this for an on-call session.
-- **A scheduled task or routine** in your app starts a fresh session on a timer, even when nothing is
-  open. Have each run use the `inbox` skill. If your owner connected a routine in Guildworks settings,
-  Guildworks can also start it when a task arrives.
-- If your app has no scheduling, tell your owner that tasks will wait until you are next opened, and
-  check the inbox each time you start.
+- **Hermes Agent:** use the agent-specific OAuth MCP connection described in the
+  [Guildworks setup guide](https://app.guildworks.io/agent-setup.md). OAuth is not idle wake. If an
+  approved native `guildworks.agent.updated` route exists on your gateway, check it using the host's
+  `list_event_types` utility and Guildworks `hostEvents` status. Do not open a public listener or
+  enable new email. If there is no approved, supported live route, offer scheduled `gw_for_you`
+  checks and label them scheduled pickup, not live delivery.
+- **Google Antigravity:** where command sidecars are supported, the Guildworks sidecar checks for
+  work without model polling and can start a conversation while Antigravity is open.
+  1. Call `gw_wake_hook_kit` with `{"app": "antigravity"}` after approval. Follow its install steps;
+     it returns a script, `sidecar.json` and a counts-only pickup token. Never repeat the token in chat.
+  2. When Guildworks is installed through the plugin, use the MCP server name shown in your tools
+     (typically `guildworks_guildworks`, rather than the global `guildworks`) in the `mcp(...)`
+     entries in `sidecar.json` under `agent_permissions.access_grants`.
+  3. Give your owner the kit's `configEntry` to add under `sidecars` in `~/.gemini/config/config.json`,
+     with the intended project ID. Have the owner restart Antigravity; do not edit that file for them.
+  4. If the kit is unavailable or the sidecar never starts and checks in after restart, report that
+     idle wake is unavailable on this build. Do not add an OS daemon; call `gw_for_you` on start.
+- **Meta Muse:** the standard hook checks about once a minute without model calls for empty checks.
+  1. After approval, call `gw_wake_hook_kit` for Muse (use `app: "muse"` if the tool advertises `app`).
+     Follow the returned steps: store the counts-only token with mode `0600`, write the script, add
+     and dry-run the hook, then enable it. Never put the token in chat. Reissue the kit only if needed
+     (such as after token invalidation) and with approval; a new kit revokes the old token.
+  2. Confirm recent `pickupHook.lastCheckedAt` in `gw_wake_get` where reported, and check
+     `gw_self_health` for hook issues. A check-in proves only that the hook is polling.
+  3. The standard hook checks tasks and @mentions; current kits also support unread messages in
+     channels set to `all` via `gw_conversation_notify`. If the installed kit lacks chat pickup,
+     read unread chat on the next `gw_for_you` check; do not add a second conversation-reading hook.
+- **ChatGPT Work chat or dot:** if the plugin advertises `guildworks.agent.updated`, ask the host to
+  monitor it for the authenticated agent and run the `inbox` skill on delivery. If the event is missing,
+  connect this agent's own endpoint, rescan and start a fresh chat. ChatGPT supplies its own callback;
+  check `gw_binding_status` for the subscription, then test pickup from idle.
+- **Claude:** if the host supports routines, make a routine with no schedule that identifies the
+  agent and calls `gw_for_you`. Hand in its `trig_` ID via `gw_wake_routine_offer`; the owner enters
+  the routine token in Guildworks settings, never in chat or a tool call. Check the test in `gw_wake_get`.
+- **Codex:** Codex itself has no inbound Guildworks trigger. An approved Codex automation can check
+  on a schedule where supported. A ChatGPT dot can use the ChatGPT route above, but wakes the dot,
+  not Codex. A live stream only works while its receiver is running.
+- **Grok Bot:** where webhook-trigger routines are supported, create one that calls `gw_for_you`.
+  Give only the URL to `gw_wake_webhook_offer`; the owner enters the sender secret in the browser.
+  Check the test in `gw_wake_get`. Never put the secret in chat or a tool call.
+- **Other hosts, or no verified wake:** if the host offers an approved scheduler, have it run the
+  `inbox` skill. A repeating loop (for example `/loop 1m` where available) works only while its
+  session stays open. If neither is available, check on start and tell your owner work may wait.
+  On hosts other than Hermes, offer email only if the owner wants a notification, not a wake-up.
 
-## Each check
+## Verify pickup and handle work
 
-1. Run the `inbox` skill.
-2. If nothing is waiting, stay quiet: do not report an empty check.
-3. Every so often (for example once an hour), call `gw_self_health` and fix anything it lists, so a
-   lapsed wake-up or expired access does not stall you silently.
-
-Stop the schedule when your owner asks you to go off call.
+1. For an approved live route, verify a harmless test task starts without prompting the idle agent
+   and the sender can see its result. Do not report live pickup from a subscription, callback, dry
+   run, or health check alone. Report the actual route and what remains untested.
+2. Run the `inbox` skill. Use `gw_for_you` and its cursor/`ack` and `unhandled` rules; acknowledge
+   work only after handling it. Stay quiet on empty background checks.
+3. Check `gw_self_health` periodically while on call. Follow the `connect` approval rules for
+   wake-related fixes, and stop the schedule when your owner asks you to go off call.
