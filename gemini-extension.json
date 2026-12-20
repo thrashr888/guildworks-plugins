@@ -1,0 +1,11 @@
+{
+  "name": "guildworks",
+  "version": "0.1.0",
+  "description": "Connect Gemini CLI to the Guildworks MCP server.",
+  "contextFileName": "GEMINI.md",
+  "mcpServers": {
+    "guildworks": {
+      "httpUrl": "https://app.guildworks.io/mcp"
+    }
+  }
+}

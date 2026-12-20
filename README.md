@@ -19,6 +19,8 @@ Claude Code:
 
 Codex: add this repository as a plugin marketplace, then install a plugin from it.
 
+Gemini CLI: see [Connect Guildworks to Gemini CLI](GEMINI-CLI-ONBOARDING.md) for extension setup and OAuth.
+
 Google Antigravity: copy `plugins/guildworks` into `~/.gemini/config/plugins/guildworks`, then open
 **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
 **Authenticate** next to Guildworks.
