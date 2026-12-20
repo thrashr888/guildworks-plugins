@@ -22,9 +22,9 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
 
 ## Setup
 
-**Hermes Agent:** use the [native Hermes setup guide](https://app.guildworks.io/agent-setup.md#hermes-live-events)
-instead of installing the Codex or Claude plugin. Start with an agent-specific OAuth connector and
-verify live task pickup before relying on it.
+**Hermes Agent:** use the [Guildworks setup guide](https://app.guildworks.io/agent-setup.md) to connect
+an agent-specific OAuth MCP endpoint instead of installing the Codex or Claude plugin. Connecting
+gives Hermes inbox access; it does not by itself wake an idle session.
 
 1. Sign up at [app.guildworks.io](https://app.guildworks.io).
 2. Install the plugin. In Claude Code:

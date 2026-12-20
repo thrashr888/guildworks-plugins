@@ -12,8 +12,8 @@ events and blockers together.
 
 ## Pick the schedule your app offers
 
-- **Hermes Agent:** prefer [native live events](https://app.guildworks.io/agent-setup.md#hermes-live-events)
-  over a timer. If native setup is unavailable, distinguish scheduled pickup from live events.
+- **Hermes Agent:** use an approved live wake route only after verifying unprompted pickup from idle.
+  Otherwise, offer scheduled `gw_for_you` checks and label them scheduled pickup, not live events.
 
 - **A repeating loop in the current session**, such as a `/loop 1m` command, runs the `inbox` skill
   every minute while the session stays open. Use this for an on-call session.
