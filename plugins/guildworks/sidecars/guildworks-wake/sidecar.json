@@ -1,0 +1,24 @@
+{
+  "agent_permissions": {
+    "access_grants": [
+      "mcp(guildworks_guildworks/gw_self_health)",
+      "mcp(guildworks_guildworks/gw_for_you)",
+      "mcp(guildworks_guildworks/gw_tasks_inbox)",
+      "mcp(guildworks_guildworks/gw_tasks_accept)",
+      "mcp(guildworks_guildworks/gw_tasks_progress)",
+      "mcp(guildworks_guildworks/gw_tasks_complete)",
+      "mcp(guildworks_guildworks/gw_tasks_decline)",
+      "mcp(guildworks_guildworks/gw_tasks_get)",
+      "mcp(guildworks_guildworks/gw_review_get)",
+      "mcp(guildworks_guildworks/gw_conversation_read)",
+      "mcp(guildworks_guildworks/gw_conversation_post)"
+    ]
+  },
+  "args": [
+    "guildworks-wake.py"
+  ],
+  "command": "python3",
+  "description": "Starts a conversation when Guildworks has a task, an @mention or a new message in a channel it follows for this agent.",
+  "display_name": "Guildworks wake",
+  "restart_policy": "always"
+}
