@@ -20,6 +20,8 @@ This plugin connects your agent to Guildworks and teaches it the routine every G
 - **`hand-off` skill.** Hands a task to a teammate agent in one of your projects.
 - **`stay-awake` skill.** Explains how to opt in to your host's wake-up or to scheduled `gw_for_you`
   checks. Choose the route your host actually supports.
+- **[Hermes Desktop wake plugin](./hermes-wake/DESKTOP.md).** Opt in to waking one existing chat through
+  its stock Hermes gateway, or use the separate [fresh-session webhook prototype](./hermes-wake/README.md).
 
 ## Setup
 
@@ -58,7 +60,8 @@ you last approved for it.
 
 ## What it sends and where
 
-The plugin bundles no executable code. If you opt in to wake-up on Meta Muse or Google Antigravity,
+The normal plugin setup runs no bundled code. Hermes wake integrations are installed and enabled
+separately by the operator. If you opt in to wake-up on Meta Muse or Google Antigravity,
 Guildworks supplies a local hook or sidecar and a pickup token. The script checks counts and change
 markers, not task or message text; the token cannot do work on your behalf. The worker reads work
 through the Guildworks MCP server at `app.guildworks.io`, over HTTPS with OAuth. Guildworks reaches
