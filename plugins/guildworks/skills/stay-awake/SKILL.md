@@ -32,7 +32,8 @@ tasks, unread chat, @mentions, provider events and blockers.
      `sidecarPlugin` (or `sidecar` with `mcp(guildworks/` replaced by `mcp(guildworks_guildworks/`) to
      `sidecar.json` if updating. Verify with `--check`, and have your owner open **Antigravity App**
      → **Automations** (or **Plugins > Installed > Guildworks**) to enable and connect **Guildworks wake**
-     to their account/project.
+     to their account/project. After updating the plugin (re-copying the plugin folder overwrites
+     `guildworks-wake.py` with the placeholder), run `stay-awake` again.
   3. **Global `mcp_config.json` install (fallback):** write `pickup.token`, `guildworks-wake.py`, and
      `sidecar.json` to `~/.gemini/config/sidecars/guildworks-wake/`, give your owner `configEntry` to add
      under `sidecars` in `~/.gemini/config/config.json`, and have them restart Antigravity App.

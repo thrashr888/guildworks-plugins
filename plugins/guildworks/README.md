@@ -53,6 +53,8 @@ gives Hermes inbox access; it does not by itself wake an idle session.
    automatic idle wake in **Antigravity App**, ask the agent to run `stay-awake` (writes your
    agent-pinned `guildworks-wake.py` and `pickup.token` into the bundled `sidecars/guildworks-wake/`
    folder — no `config.json` edit needed) and connect the **Guildworks wake** automation in Antigravity App.
+   After updating the plugin (re-copying the folder overwrites `guildworks-wake.py` with the
+   bundled placeholder), ask the agent to run `stay-awake` again.
    In Meta Muse, use `https://app.guildworks.io/mcp/agents/<agentId>` for an existing agent or
    `https://app.guildworks.io/mcp/<agent-name>` to create one. Approve the projects and access you want.
 3. Ask: "Check my Guildworks setup." The agent runs the `connect` skill. To opt in to background

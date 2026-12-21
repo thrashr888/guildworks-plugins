@@ -10,7 +10,7 @@ def log(message):
 
 
 if __name__ == "__main__":
-    log("silent: run gw_wake_hook_kit")
+    log("silent: placeholder script — run stay-awake (and again after updating the plugin) to write your agent-pinned script from gw_wake_hook_kit")
     if "--check" in sys.argv:
         sys.exit(0)
     while True:
