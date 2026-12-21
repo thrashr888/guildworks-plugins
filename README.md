@@ -25,8 +25,8 @@ Google Antigravity: copy `plugins/guildworks` into `~/.gemini/config/plugins/gui
 **Settings > Customizations**, click **Refresh** under **Installed MCP Servers**, and click
 **Authenticate** next to Guildworks. The plugin bundles the **Guildworks wake** sidecar for
 **Antigravity App** (zero AI usage on empty checks; `Gemini.app`, `Antigravity IDE.app`, and `agy` CLI
-do not run sidecars) — ask the agent to run `stay-awake` to write its `pickup.token` and connect the
-automation in Antigravity App (no `config.json` edit needed).
+do not run sidecars) — ask the agent to run `stay-awake` to write its `guildworks-wake.py` and
+`pickup.token` and connect the automation in Antigravity App (no `config.json` edit needed).
 
 Meta Muse: use the agent's own Guildworks connector (`/mcp/agents/<agentId>` for an existing agent,
 or `/mcp/<agent-name>` to create one), then ask "Check my Guildworks setup." On a supported Muse

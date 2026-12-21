@@ -25,11 +25,14 @@ tasks, unread chat, @mentions, provider events and blockers.
   starts a conversation only for new tasks, @mentions, or followed-channel messages.
   1. Call `gw_wake_hook_kit` with `{"app": "antigravity"}` after approval. Never repeat `pickupToken` in chat.
   2. **Plugin install (recommended — no `config.json` edit):** this plugin already bundles
-     `sidecars/guildworks-wake/` with `guildworks_guildworks` permissions. Write `pickupToken` (no newline,
-     `chmod 600`) to `~/.gemini/config/plugins/guildworks/sidecars/guildworks-wake/pickup.token` (or the
-     kit's `script` + `pickup.token` there), verify with `--check`, and have your owner open
-     **Antigravity App** → **Automations** (or **Plugins > Installed > Guildworks**) to enable and connect
-     **Guildworks wake** to their account/project.
+     `sidecars/guildworks-wake/` with `guildworks_guildworks` permissions and a placeholder script.
+     Always write the kit's `script` (which pins your `agentId` for the wrong-agent stop) to
+     `~/.gemini/config/plugins/guildworks/sidecars/guildworks-wake/guildworks-wake.py` (`chmod 700`),
+     write `pickupToken` (no newline, `chmod 600`) to `pickup.token` in that folder, and write
+     `sidecarPlugin` (or `sidecar` with `mcp(guildworks/` replaced by `mcp(guildworks_guildworks/`) to
+     `sidecar.json` if updating. Verify with `--check`, and have your owner open **Antigravity App**
+     → **Automations** (or **Plugins > Installed > Guildworks**) to enable and connect **Guildworks wake**
+     to their account/project.
   3. **Global `mcp_config.json` install (fallback):** write `pickup.token`, `guildworks-wake.py`, and
      `sidecar.json` to `~/.gemini/config/sidecars/guildworks-wake/`, give your owner `configEntry` to add
      under `sidecars` in `~/.gemini/config/config.json`, and have them restart Antigravity App.
